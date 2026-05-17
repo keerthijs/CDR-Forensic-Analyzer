@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIGNAL — CDR Intelligence Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="text/javascript" src="https://unpkg.com/vis-network@9.1.2/dist/vis-network.min.js"></script>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:       #F4F6FA;
+      --surface:  #FFFFFF;
+      --border:   #D8DEE9;
+      --border2:  #C5CDD9;
+      --text:     #1A2130;
+      --muted:    #6B7A99;
+      --accent:   #0057FF;
+      --accent2:  #003DB3;
+      --danger:   #D93025;
+      --warn:     #E07B00;
+      --success:  #1B7F4A;
+      --mono:     'IBM Plex Mono', monospace;
+      --sans:     'IBM Plex Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      font-family: var(--sans);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; width: 220px;
+      background: var(--text);
+      display: flex; flex-direction: column;
+      z-index: 100;
+    }
+    .sidebar-brand {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .sidebar-brand .logo-mark {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.3em;
+      color: rgba(255,255,255,0.35);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .sidebar-brand .logo-name {
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 1.35rem;
+      color: #fff;
+      letter-spacing: 0.06em;
+    }
+    .sidebar-brand .logo-sub {
+      font-size: 0.65rem;
+      color: var(--accent);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .sidebar-status {
+      display: flex; align-items: center; gap: 7px;
+      padding: 12px 24px;
+      background: rgba(255,255,255,0.04);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      color: rgba(255,255,255,0.35);
+      letter-spacing: 0.05em;
+    }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 0 2px rgba(34,197,94,0.2);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .sidebar-nav {
+      flex: 1;
+      padding: 16px 0;
+      overflow-y: auto;
+    }
+    .nav-section-label {
+      font-size: 0.58rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.2);
+      padding: 12px 24px 6px;
+      font-family: var(--mono);
+    }
+    .nav-link {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 24px;
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.5);
+      cursor: pointer;
+      transition: all 0.15s;
+      border-left: 2px solid transparent;
+      text-decoration: none;
+    }
+    .nav-link:hover { color: #fff; background: rgba(255,255,255,0.04); }
+    .nav-link.active { color: #fff; border-left-color: var(--accent); background: rgba(0,87,255,0.1); }
+    .nav-link .icon { font-size: 0.85rem; width: 16px; text-align: center; }
+    .sidebar-footer {
+      padding: 16px 24px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      color: rgba(255,255,255,0.2);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── MAIN CONTENT ── */
+    .main {
+      margin-left: 220px;
+      min-height: 100vh;
+    }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-title {
+      font-weight: 600; font-size: 0.9rem; color: var(--text);
+    }
+    .topbar-crumb {
+      font-size: 0.78rem; color: var(--muted);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .topbar-crumb .sep { color: var(--border2); }
+    .topbar-right {
+      display: flex; align-items: center; gap: 16px;
+    }
+    .clock {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+    .badge-live {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #ECFDF5; color: var(--success);
+      border: 1px solid #A7F3D0;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: 0.65rem; font-weight: 600; letter-spacing: 0.08em;
+    }
+
+    /* ── PAGE CONTENT ── */
+    .page { padding: 32px; max-width: 1200px; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .card-body { padding: 20px; }
+
+    /* ── STAT TILES ── */
+    .stat-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 24px; }
+    .stat-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-tile::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: var(--accent);
+    }
+    .stat-tile.danger::before { background: var(--danger); }
+    .stat-tile.warn::before { background: var(--warn); }
+    .stat-tile.success::before { background: var(--success); }
+    .stat-label { font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-family: var(--mono); margin-bottom: 8px; }
+    .stat-value { font-family: var(--mono); font-size: 2rem; font-weight: 600; color: var(--text); line-height: 1; }
+    .stat-sub { font-size: 0.68rem; color: var(--muted); margin-top: 6px; }
+
+    /* ── TABLE ── */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    .data-table th {
+      background: var(--bg);
+      padding: 10px 14px;
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      font-weight: 500;
+    }
+    .data-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: middle;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: #F8FAFF; }
+    .data-table td.mono { font-family: var(--mono); font-size: 0.75rem; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 6px;
+      font-size: 0.78rem; font-weight: 500;
+      cursor: pointer; transition: all 0.15s;
+      border: none; font-family: var(--sans);
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent2); }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-ghost:hover { border-color: var(--border2); background: var(--bg); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #B52C22; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* ── INPUTS ── */
+    .field-group { display: flex; flex-direction: column; gap: 5px; }
+    .field-label {
+      font-size: 0.65rem; font-weight: 600;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--muted); font-family: var(--mono);
+    }
+    .field {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      outline: none;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+    .field:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(0,87,255,0.08); }
+    .field::placeholder { color: var(--muted); }
+
+    /* ── TABS ── */
+    .tab-bar {
+      display: flex; gap: 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 12px 20px;
+      font-size: 0.76rem; font-weight: 500;
+      color: var(--muted);
+      background: none; border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      font-family: var(--sans);
+      margin-bottom: -1px;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+    /* ── RISK BADGES ── */
+    .risk {
+      display: inline-flex; align-items: center;
+      padding: 2px 8px; border-radius: 4px;
+      font-size: 0.62rem; font-weight: 700;
+      letter-spacing: 0.08em; font-family: var(--mono);
+    }
+    .risk-HIGH { background: #FEE2E2; color: var(--danger); }
+    .risk-MEDIUM { background: #FEF3C7; color: #92400E; }
+    .risk-LOW { background: #DCFCE7; color: #166534; }
+
+    /* ── TYPE BADGES ── */
+    .type-badge {
+      display: inline-flex; align-items: center;
+      padding: 2px 8px; border-radius: 4px;
+      font-size: 0.62rem; font-weight: 600;
+      letter-spacing: 0.05em; font-family: var(--mono);
+      background: var(--bg); color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-zone {
+      border: 1.5px dashed var(--border2);
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      transition: all 0.15s;
+      cursor: pointer;
+      background: var(--bg);
+    }
+    .upload-zone:hover { border-color: var(--accent); background: #EEF4FF; }
+    .upload-zone .upload-icon { font-size: 1.8rem; margin-bottom: 8px; }
+    .upload-zone p { font-size: 0.78rem; color: var(--muted); }
+    .upload-zone strong { color: var(--accent); }
+
+    /* ── ALERT ── */
+    .alert {
+      border-radius: 6px; padding: 12px 16px;
+      font-size: 0.78rem; margin-bottom: 16px;
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+    .alert-info { background: #EEF4FF; color: #003DB3; border: 1px solid #BFDBFE; }
+    .alert-danger { background: #FEF2F2; color: var(--danger); border: 1px solid #FECACA; }
+    .alert-success { background: #ECFDF5; color: var(--success); border: 1px solid #A7F3D0; }
+
+    /* ── CASE CARD ── */
+    .case-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 20px;
+      cursor: pointer;
+      transition: all 0.18s;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px;
+    }
+    .case-card:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0,87,255,0.08); transform: translateY(-1px); }
+    .case-card-left { display: flex; flex-direction: column; gap: 4px; }
+    .case-num { font-family: var(--mono); font-size: 0.65rem; color: var(--accent); letter-spacing: 0.1em; font-weight: 600; }
+    .case-title { font-weight: 600; font-size: 0.9rem; color: var(--text); }
+    .case-sub { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
+    .case-meta { font-size: 0.65rem; color: var(--muted); }
+
+    /* ── PAGE HEADER ── */
+    .page-header { margin-bottom: 28px; }
+    .page-header h1 { font-size: 1.5rem; font-weight: 700; color: var(--text); line-height: 1.2; }
+    .page-header p { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state { text-align: center; padding: 60px 24px; }
+    .empty-state .e-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.35; }
+    .empty-state h3 { font-size: 0.95rem; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .empty-state p { font-size: 0.78rem; color: var(--muted); }
+
+    /* ── LOADING SPINNER ── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── PAGINATION ── */
+    .pagination { display: flex; align-items: center; gap: 8px; justify-content: flex-end; padding-top: 16px; }
+    .pg-btn {
+      padding: 5px 12px; border: 1px solid var(--border); border-radius: 5px;
+      font-size: 0.72rem; background: var(--surface); cursor: pointer; transition: 0.15s;
+      font-family: var(--mono); color: var(--text);
+    }
+    .pg-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .pg-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .pg-info { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
+
+    /* ── MODAL OVERLAY ── */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(26,33,48,0.5);
+      backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 28px;
+      width: 100%; max-width: 560px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    }
+    .modal-title {
+      font-size: 1rem; font-weight: 700; margin-bottom: 4px;
+    }
+    .modal-sub { font-size: 0.78rem; color: var(--muted); margin-bottom: 24px; }
+
+    /* ── NETWORK MAP CONTAINER ── */
+    #network-container { height: 480px; border-radius: 8px; overflow: hidden; }
+
+    /* ── LEAFLET OVERRIDE ── */
+    .leaflet-container { border-radius: 8px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      .sidebar { width: 60px; }
+      .sidebar-brand .logo-name, .sidebar-brand .logo-sub, .sidebar-brand .logo-mark,
+      .nav-link span, .nav-section-label, .sidebar-footer, .sidebar-status span { display: none; }
+      .main { margin-left: 60px; }
+      .stat-grid { grid-template-columns: repeat(2,1fr); }
+      .nav-link { padding: 12px; justify-content: center; }
+      .nav-link .icon { width: auto; font-size: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ──────────────── API ──────────────── */
+const api = {
+  get: (url) => fetch(url).then(r => { if(!r.ok) throw new Error(r.statusText); return r.json(); }),
+  post: (url, data) => fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }).then(r => { if(!r.ok) return r.json().then(e=>{throw new Error(e.detail||'Error')}); return r.json(); }),
+  upload: (url, fd) => fetch(url, { method:'POST', body:fd }).then(r => { if(!r.ok) return r.json().then(e=>{throw new Error(e.detail)}); return r.json(); }),
+  del: (url) => fetch(url, { method:'DELETE' }).then(r => { if(!r.ok) throw new Error(r.statusText); return r.json(); }),
+};
+
+/* ──────────────── ROUTER ──────────────── */
+function useRoute() {
+  const [hash, setHash] = useState(window.location.hash || '#/');
+  useEffect(() => {
+    const h = () => setHash(window.location.hash || '#/');
+    window.addEventListener('hashchange', h);
+    return () => window.removeEventListener('hashchange', h);
+  }, []);
+  return { hash, navigate: (p) => { window.location.hash = p; } };
+}
+
+/* ──────────────── CLOCK ──────────────── */
+function Clock() {
+  const [t, setT] = useState(new Date());
+  useEffect(() => { const id = setInterval(() => setT(new Date()), 1000); return () => clearInterval(id); }, []);
+  return <span className="clock">{t.toISOString().slice(0,19).replace('T',' ')} UTC</span>;
+}
+
+/* ──────────────── SIDEBAR ──────────────── */
+function Sidebar({ activeHash, navigate }) {
+  const isCase = activeHash.startsWith('#/case/');
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-brand">
+        <div className="logo-mark">Intel Ops</div>
+        <div className="logo-name">SIGNAL</div>
+        <div className="logo-sub">CDR Platform</div>
+      </div>
+      <div className="sidebar-status">
+        <div className="live-dot"></div>
+        <span>SYSTEM ACTIVE</span>
+      </div>
+      <nav className="sidebar-nav">
+        <div className="nav-section-label">Navigation</div>
+        <div className={`nav-link ${activeHash === '#/' || activeHash === '' ? 'active' : ''}`} onClick={() => navigate('#/')}>
+          <span className="icon">◈</span><span>Investigations</span>
+        </div>
+        {isCase && (
+          <div className="nav-link active">
+            <span className="icon">◉</span><span>Case Open</span>
+          </div>
+        )}
+      </nav>
+      <div className="sidebar-footer">v2.0 · SIGNAL FORENSICS</div>
+    </aside>
+  );
+}
+
+/* ──────────────── TOPBAR ──────────────── */
+function TopBar({ crumbs }) {
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <div className="topbar-crumb">
+          {crumbs.map((c, i) => (
+            <span key={i} style={{display:'flex',alignItems:'center',gap:'6px'}}>
+              {i > 0 && <span className="sep">/</span>}
+              <span style={i === crumbs.length - 1 ? {color:'var(--text)', fontWeight:500} : {}}>{c}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="topbar-right">
+        <Clock/>
+        <div className="badge-live"><div style={{width:5,height:5,borderRadius:'50%',background:'var(--success)'}}></div>LIVE</div>
+      </div>
+    </header>
+  );
+}
+
+/* ──────────────── UPLOAD PANEL ──────────────── */
+function UploadPanel({ caseId, onDone }) {
+  const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const fileRef = useRef();
+
+  const upload = async () => {
+    if (!file) return;
+    setUploading(true); setMsg(null);
+    const fd = new FormData(); fd.append('file', file);
+    try {
+      const r = await api.upload(`/api/cases/${caseId}/upload`, fd);
+      setMsg({ ok: true, text: `✓ ${r.message}` });
+      setFile(null); onDone();
+    } catch(e) { setMsg({ ok: false, text: e.message }); }
+    finally { setUploading(false); }
+  };
+
+  return (
+    <div className="card" style={{marginBottom:24}}>
+      <div className="card-header">
+        <span className="card-title">Import CDR Data</span>
+        {file && <span style={{fontFamily:'var(--mono)',fontSize:'0.7rem',color:'var(--muted)'}}>{file.name}</span>}
+      </div>
+      <div className="card-body">
+        {msg && <div className={`alert ${msg.ok ? 'alert-success' : 'alert-danger'}`}><span>{msg.text}</span></div>}
+        <div className="upload-zone" onClick={() => fileRef.current.click()}>
+          <div className="upload-icon">⬆</div>
+          <p>{file ? <strong>{file.name}</strong> : <><strong>Click to select</strong> or drop a CSV file here</>}</p>
+          <p style={{fontSize:'0.68rem',marginTop:4}}>Columns: date, time, number, duration, category</p>
+        </div>
+        <input ref={fileRef} type="file" accept=".csv" style={{display:'none'}} onChange={e => setFile(e.target.files[0])} />
+        {file && (
+          <div style={{marginTop:14,display:'flex',gap:10}}>
+            <button className="btn btn-primary" onClick={upload} disabled={uploading}>
+              {uploading ? <><span className="spinner"></span> Uploading…</> : 'Import Records'}
+            </button>
+            <button className="btn btn-ghost" onClick={() => setFile(null)}>Clear</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────── HOME PAGE ──────────────── */
+function HomePage({ navigate }) {
+  const [cases, setCases] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({ case_number:'', title:'', subscriber_number:'' });
+  const [submitting, setSubmitting] = useState(false);
+
+  const load = useCallback(async () => {
+    try { setCases(await api.get('/api/cases')); }
+    catch(e) { console.error(e); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, []);
+
+  const create = async () => {
+    if (!form.case_number || !form.title || !form.subscriber_number) return;
+    setSubmitting(true);
+    try {
+      const nc = await api.post('/api/cases', form);
+      setShowModal(false);
+      navigate(`#/case/${nc.id}`);
+    } catch(e) { alert(e.message); }
+    finally { setSubmitting(false); }
+  };
+
+  const del = async (id, e) => {
+    e.stopPropagation();
+    if (!confirm('Permanently delete this case and all records?')) return;
+    try { await api.del(`/api/cases/${id}`); load(); }
+    catch(e) { alert('Delete failed: ' + e.message); }
+  };
+
+  return (
+    <div className="page">
+      <TopBar crumbs={['Investigations']} />
+      <div style={{padding:'32px'}}>
+        <div className="page-header" style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between'}}>
+          <div>
+            <h1>Investigations</h1>
+            <p>Manage CDR forensic cases and behavioral analysis</p>
+          </div>
+          <button className="btn btn-primary" onClick={() => setShowModal(true)}>+ New Investigation</button>
+        </div>
+
+        {loading ? (
+          <div style={{display:'flex',justifyContent:'center',padding:'60px'}}><span className="spinner"></span></div>
+        ) : cases.length === 0 ? (
+          <div className="card">
+            <div className="empty-state">
+              <div className="e-icon">◈</div>
+              <h3>No investigations yet</h3>
+              <p>Create a new investigation to begin CDR analysis</p>
+            </div>
+          </div>
+        ) : (
+          <div style={{display:'flex',flexDirection:'column',gap:10}}>
+            {cases.map(c => (
+              <div key={c.id} className="case-card" onClick={() => navigate(`#/case/${c.id}`)}>
+                <div className="case-card-left">
+                  <div className="case-num">{c.case_number}</div>
+                  <div className="case-title">{c.title}</div>
+                  <div className="case-meta">{new Date(c.created_at).toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'})}</div>
+                </div>
+                <div style={{display:'flex',alignItems:'center',gap:12}}>
+                  <div style={{textAlign:'right'}}>
+                    <div className="case-sub">{c.subscriber_number || '—'}</div>
+                    <div className="case-meta" style={{marginTop:3}}>Subscriber</div>
+                  </div>
+                  <span style={{padding:'4px 10px',borderRadius:4,background:'#ECFDF5',color:'var(--success)',fontSize:'0.65rem',fontWeight:700,fontFamily:'var(--mono)'}}>ACTIVE</span>
+                  <button className="btn btn-ghost" style={{fontSize:'0.7rem',padding:'5px 10px',color:'var(--danger)',borderColor:'#FECACA'}} onClick={(e) => del(c.id, e)}>Delete</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {showModal && (
+        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-title">New Investigation</div>
+            <div className="modal-sub">Create a forensic case to begin CDR analysis</div>
+            <div style={{display:'flex',flexDirection:'column',gap:16,marginBottom:24}}>
+              <div className="field-group">
+                <label className="field-label">Case Reference</label>
+                <input className="field" placeholder="e.g. FIR-2026-001" value={form.case_number} onChange={e=>setForm({...form,case_number:e.target.value})} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Case Title</label>
+                <input className="field" placeholder="Brief description of the investigation" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Subscriber Number</label>
+                <input className="field" placeholder="Target phone number" value={form.subscriber_number} onChange={e=>setForm({...form,subscriber_number:e.target.value})} />
+              </div>
+            </div>
+            <div style={{display:'flex',gap:10}}>
+              <button className="btn btn-primary" onClick={create} disabled={submitting || !form.case_number || !form.title || !form.subscriber_number}>
+                {submitting ? 'Creating…' : 'Open Investigation'}
+              </button>
+              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ──────────────── RECORDS TAB ──────────────── */
+function RecordsTab({ caseId }) {
+  const [data, setData] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async (p) => {
+    setLoading(true);
+    try { setData(await api.get(`/api/cases/${caseId}/records?page=${p}&page_size=50`)); }
+    catch(e) {}
+    finally { setLoading(false); }
+  }, [caseId]);
+
+  useEffect(() => { load(page); }, [page]);
+
+  if (loading) return <div style={{display:'flex',justifyContent:'center',padding:40}}><span className="spinner"></span></div>;
+  if (!data || data.total === 0) return (
+    <div className="card"><div className="empty-state"><div className="e-icon">📋</div><h3>No records</h3><p>Upload a CDR CSV file to get started</p></div></div>
+  );
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <span className="card-title">Call Records</span>
+        <span style={{fontFamily:'var(--mono)',fontSize:'0.68rem',color:'var(--muted)'}}>{data.total.toLocaleString()} total records</span>
+      </div>
+      <div style={{overflowX:'auto'}}>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Called Number</th>
+              <th>Type</th>
+              <th>Duration</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.records.map(r => (
+              <tr key={r.id}>
+                <td className="mono">{r.call_datetime.replace('T',' ').slice(0,19)}</td>
+                <td className="mono">{r.called_number}</td>
+                <td><span className="type-badge">{r.call_type}</span></td>
+                <td className="mono">{r.duration_seconds > 0 ? `${r.duration_seconds}s` : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div style={{padding:'12px 20px'}}>
+        <div className="pagination">
+          <button className="pg-btn" onClick={() => setPage(p=>p-1)} disabled={page===1}>←</button>
+          <span className="pg-info">Page {data.page} of {data.pages}</span>
+          <button className="pg-btn" onClick={() => setPage(p=>p+1)} disabled={page===data.pages}>→</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────── TOP CONTACTS TAB ──────────────── */
+function FrequencyTab({ caseId }) {
+  const chartRef = useRef(null);
+  const chartInst = useRef(null);
+  const [items, setItems] = useState([]);
+
+  useEffect(() => {
+    api.get(`/api/cases/${caseId}/analysis/frequency`).then(d => {
+      setItems(d);
+      if (chartRef.current) {
+        if (chartInst.current) chartInst.current.destroy();
+        chartInst.current = new Chart(chartRef.current, {
+          type: 'bar',
+          data: {
+            labels: d.slice(0,15).map(x => x.called_number),
+            datasets: [{
+              label: 'Call Count',
+              data: d.slice(0,15).map(x => x.call_count),
+              backgroundColor: 'rgba(0,87,255,0.15)',
+              borderColor: 'rgba(0,87,255,0.7)',
+              borderWidth: 1.5,
+              borderRadius: 4,
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { font: { family: 'IBM Plex Mono', size: 10 }, color: '#6B7A99' }, grid: { display: false } },
+              y: { ticks: { font: { family: 'IBM Plex Mono', size: 10 }, color: '#6B7A99' }, grid: { color: '#D8DEE9' } }
+            }
+          }
+        });
+      }
+    });
+    return () => { if (chartInst.current) chartInst.current.destroy(); };
+  }, [caseId]);
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div className="card">
+        <div className="card-header"><span className="card-title">Top Contacts — Call Frequency</span></div>
+        <div className="card-body">
+          <div style={{height:260}}><canvas ref={chartRef}></canvas></div>
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-header"><span className="card-title">Contact Ranking</span></div>
+        <div style={{overflowX:'auto'}}>
+          <table className="data-table">
+            <thead><tr><th>#</th><th>Number</th><th>Call Count</th><th>Share</th></tr></thead>
+            <tbody>
+              {items.map((r,i) => {
+                const total = items.reduce((s,x)=>s+x.call_count,0);
+                const pct = total ? ((r.call_count/total)*100).toFixed(1) : 0;
+                return (
+                  <tr key={i}>
+                    <td className="mono" style={{color:'var(--muted)'}}>{String(i+1).padStart(2,'0')}</td>
+                    <td className="mono">{r.called_number}</td>
+                    <td className="mono" style={{fontWeight:600}}>{r.call_count}</td>
+                    <td>
+                      <div style={{display:'flex',alignItems:'center',gap:8}}>
+                        <div style={{width:80,height:4,background:'var(--bg)',borderRadius:2}}>
+                          <div style={{width:`${pct}%`,height:'100%',background:'var(--accent)',borderRadius:2}}></div>
+                        </div>
+                        <span className="mono" style={{fontSize:'0.68rem',color:'var(--muted)'}}>{pct}%</span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────── HOURLY TAB ──────────────── */
+function HourlyTab({ caseId }) {
+  const chartRef = useRef(null);
+  const chartInst = useRef(null);
+
+  useEffect(() => {
+    api.get(`/api/cases/${caseId}/analysis/hourly`).then(d => {
+      if (!chartRef.current) return;
+      if (chartInst.current) chartInst.current.destroy();
+      const hours = d.map(x => `${String(x.hour).padStart(2,'0')}:00`);
+      const counts = d.map(x => x.count);
+      chartInst.current = new Chart(chartRef.current, {
+        type: 'line',
+        data: {
+          labels: hours,
+          datasets: [{
+            label: 'Calls',
+            data: counts,
+            borderColor: 'rgb(0,87,255)',
+            backgroundColor: 'rgba(0,87,255,0.06)',
+            fill: true,
+            tension: 0.4,
+            pointRadius: 3,
+            pointBackgroundColor: 'rgb(0,87,255)',
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { font: { family: 'IBM Plex Mono', size: 10 }, color: '#6B7A99' }, grid: { color: '#D8DEE9' } },
+            y: { ticks: { font: { family: 'IBM Plex Mono', size: 10 }, color: '#6B7A99' }, grid: { color: '#D8DEE9' } }
+          }
+        }
+      });
+    });
+    return () => { if (chartInst.current) chartInst.current.destroy(); };
+  }, [caseId]);
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <span className="card-title">Hourly Activity Pattern</span>
+        <span style={{fontSize:'0.68rem',color:'var(--muted)'}}>24-hour distribution of all calls</span>
+      </div>
+      <div className="card-body">
+        <div style={{height:300}}><canvas ref={chartRef}></canvas></div>
+        <p style={{fontSize:'0.68rem',color:'var(--muted)',marginTop:12}}>Night window (22:00–05:00) highlighted — spikes in this window indicate unusual activity.</p>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────── RELATIONSHIP MAP TAB ──────────────── */
+function RelationshipTab({ caseId }) {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    api.get(`/api/cases/${caseId}/relationship-mapping`).then(data => {
+      if (!containerRef.current || !data.entities.length) return;
+      const nodes = data.entities.map(e => ({
+        id: e.id,
+        label: e.id,
+        color: e.type === 'Subscriber'
+          ? { background: '#0057FF', border: '#003DB3', highlight: { background: '#003DB3', border: '#0057FF' } }
+          : { background: '#FFFFFF', border: '#D8DEE9', highlight: { background: '#EEF4FF', border: '#0057FF' } },
+        font: { color: e.type === 'Subscriber' ? '#fff' : '#1A2130', face: 'IBM Plex Mono', size: 10 },
+        size: e.type === 'Subscriber' ? 30 : 18,
+        shape: e.type === 'Subscriber' ? 'dot' : 'dot',
+      }));
+      const edges = data.relationships.map(r => ({
+        from: r.source, to: r.target,
+        width: Math.min(Math.max(r.weight / 10, 0.5), 5),
+        color: { color: '#D8DEE9', highlight: '#0057FF' },
+        label: r.type,
+        font: { size: 8, color: '#6B7A99', face: 'IBM Plex Mono', align: 'middle' },
+        smooth: { type: 'continuous' }
+      }));
+      new vis.Network(containerRef.current,
+        { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) },
+        { physics: { stabilization: { iterations: 150 } }, interaction: { hover: true } }
+      );
+    });
+  }, [caseId]);
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <span className="card-title">Relationship Network</span>
+        <span style={{fontSize:'0.68rem',color:'var(--muted)'}}>Blue node = subscriber · Edge weight = call volume</span>
+      </div>
+      <div className="card-body" style={{padding:0}}>
+        <div id="network-container" ref={containerRef} style={{background:'var(--bg)'}}></div>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────── BEHAVIORAL ANALYSIS TAB ──────────────── */
+function BehaviorTab({ caseId }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const spikeRef = useRef(null);
+  const spikeInst = useRef(null);
+
+  useEffect(() => {
+    api.get(`/api/cases/${caseId}/analysis/behavior`).then(d => {
+      setData(d); setLoading(false);
+      if (d.spike_data.length && spikeRef.current) {
+        if (spikeInst.current) spikeInst.current.destroy();
+        const labels = d.spike_data.map(x => x.date);
+        const counts = d.spike_data.map(x => x.count);
+        const baseline = d.spike_data.map(x => x.baseline);
+        const pointColors = d.spike_data.map(x => x.is_spike ? '#D93025' : 'rgb(0,87,255)');
+        spikeInst.current = new Chart(spikeRef.current, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Daily Calls', data: counts, borderColor: 'rgb(0,87,255)', backgroundColor: 'rgba(0,87,255,0.05)', fill: true, tension: 0.3, pointRadius: 5, pointBackgroundColor: pointColors, pointBorderColor: pointColors },
+              { label: 'Baseline', data: baseline, borderColor: '#D8DEE9', borderDash: [5,5], borderWidth: 1.5, pointRadius: 0, fill: false },
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { font: { family: 'IBM Plex Mono', size: 10 }, color: '#6B7A99' } } },
+            scales: {
+              x: { ticks: { font: { family: 'IBM Plex Mono', size: 10 }, color: '#6B7A99' }, grid: { display: false } },
+              y: { ticks: { font: { family: 'IBM Plex Mono', size: 10 }, color: '#6B7A99' }, grid: { color: '#D8DEE9' } }
+            }
+          }
+        });
+      }
+    }).catch(() => setLoading(false));
+    return () => { if (spikeInst.current) spikeInst.current.destroy(); };
+  }, [caseId]);
+
+  if (loading) return <div style={{display:'flex',justifyContent:'center',padding:40}}><span className="spinner"></span></div>;
+  if (!data) return <div className="alert alert-danger">Failed to load analysis</div>;
+
+  const riskBadge = (r) => <span className={`risk risk-${r}`}>{r}</span>;
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      {/* Summary */}
+      <div className="stat-grid">
+        <div className="stat-tile danger">
+          <div className="stat-label">Total Anomalies</div>
+          <div className="stat-value">{data.summary.total_anomalies}</div>
+          <div className="stat-sub">Flagged events detected</div>
+        </div>
+        <div className="stat-tile warn">
+          <div className="stat-label">Night Activity</div>
+          <div className="stat-value">{data.summary.night_activity_count}</div>
+          <div className="stat-sub">Calls 22:00–05:00</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-label">Volume Spikes</div>
+          <div className="stat-value">{data.summary.spike_events}</div>
+          <div className="stat-sub">Days exceeding baseline</div>
+        </div>
+        <div className="stat-tile success">
+          <div className="stat-label">New Contacts</div>
+          <div className="stat-value">{data.summary.new_contacts}</div>
+          <div className="stat-sub">First-seen numbers</div>
+        </div>
+      </div>
+
+      {/* Suspicious Numbers */}
+      {data.top_suspicious.length > 0 && (
+        <div className="card">
+          <div className="card-header"><span className="card-title">Suspicious Numbers — Priority View</span></div>
+          <div style={{overflowX:'auto'}}>
+            <table className="data-table">
+              <thead><tr><th>Number</th><th>Risk Score</th><th>Risk Level</th><th>Flags</th></tr></thead>
+              <tbody>
+                {data.top_suspicious.map(s => (
+                  <tr key={s.number}>
+                    <td className="mono" style={{fontWeight:600}}>{s.number}</td>
+                    <td className="mono">{s.score}</td>
+                    <td>{riskBadge(s.risk)}</td>
+                    <td style={{fontSize:'0.72rem',color:'var(--muted)'}}>{s.flags.join(', ') || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Spike Chart */}
+      <div className="card">
+        <div className="card-header">
+          <span className="card-title">Volume Spike Detection</span>
+          <span style={{fontSize:'0.68rem',color:'var(--muted)'}}>Red points = spike days</span>
+        </div>
+        <div className="card-body">
+          <div style={{height:250}}><canvas ref={spikeRef}></canvas></div>
+        </div>
+      </div>
+
+      {/* Night Heatmap */}
+      {data.night_heatmap.length > 0 && (
+        <div className="card">
+          <div className="card-header"><span className="card-title">Night Activity Log — 22:00–05:00</span></div>
+          <div style={{overflowX:'auto'}}>
+            <table className="data-table">
+              <thead><tr><th>Date</th><th>Hour</th><th>Calls</th></tr></thead>
+              <tbody>
+                {data.night_heatmap.slice(0,20).map((h,i) => (
+                  <tr key={i}>
+                    <td className="mono">{h.day}</td>
+                    <td className="mono">{String(h.hour).padStart(2,'0')}:00</td>
+                    <td className="mono" style={{color:'var(--danger)',fontWeight:600}}>{h.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Event Log */}
+      {data.event_log.length > 0 && (
+        <div className="card">
+          <div className="card-header"><span className="card-title">Anomaly Event Log</span><span style={{fontSize:'0.68rem',color:'var(--muted)'}}>{data.event_log.length} events</span></div>
+          <div style={{overflowX:'auto'}}>
+            <table className="data-table">
+              <thead><tr><th>Timestamp</th><th>Number</th><th>Event Type</th><th>Description</th></tr></thead>
+              <tbody>
+                {data.event_log.map((ev,i) => (
+                  <tr key={i}>
+                    <td className="mono" style={{whiteSpace:'nowrap'}}>{ev.timestamp.replace('T',' ').slice(0,19)}</td>
+                    <td className="mono">{ev.number === '—' ? <span style={{color:'var(--muted)'}}>—</span> : ev.number}</td>
+                    <td><span className="type-badge">{ev.type.replace('_',' ')}</span></td>
+                    <td style={{fontSize:'0.75rem'}}>{ev.description}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {data.event_log.length === 0 && data.summary.total_anomalies === 0 && (
+        <div className="card"><div className="empty-state"><div className="e-icon">✓</div><h3>No anomalies detected</h3><p>This subscriber's call pattern appears normal.</p></div></div>
+      )}
+    </div>
+  );
+}
+
+/* ──────────────── GEOLOCATION TAB ──────────────── */
+function GeolocationTab() {
+  const [form, setForm] = useState({ mcc:'404', mnc:'92', lac:'1234', cellid:'56789' });
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const mapRef = useRef(null);
+  const mapInst = useRef(null);
+
+  const lookup = async () => {
+    setLoading(true); setResult(null);
+    try {
+      const d = await api.post('/api/geolocation/cell', form);
+      setResult(d);
+      if (d.lat && d.lon && mapRef.current) {
+        if (mapInst.current) mapInst.current.remove();
+        const m = L.map(mapRef.current).setView([d.lat, d.lon], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(m);
+        L.marker([d.lat, d.lon]).addTo(m).bindPopup(`Cell ID: ${form.cellid}`).openPopup();
+        mapInst.current = m;
+      }
+    } catch(e) { setResult({ error: e.message }); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => () => { if (mapInst.current) mapInst.current.remove(); }, []);
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div className="card">
+        <div className="card-header"><span className="card-title">Cell Tower Geolocation</span></div>
+        <div className="card-body">
+          <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:16,marginBottom:20}}>
+            {['mcc','mnc','lac','cellid'].map(key => (
+              <div className="field-group" key={key}>
+                <label className="field-label">{key.toUpperCase()}</label>
+                <input className="field" placeholder={key.toUpperCase()} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})} />
+              </div>
+            ))}
+          </div>
+          <button className="btn btn-primary" onClick={lookup} disabled={loading}>
+            {loading ? <><span className="spinner"></span> Querying…</> : 'Locate Tower'}
+          </button>
+        </div>
+      </div>
+      {result && !result.error && (
+        <div className="card">
+          <div className="card-header"><span className="card-title">Location Result</span></div>
+          <div className="card-body">
+            <div className="alert alert-success" style={{marginBottom:16}}>
+              Estimated coordinates: <strong style={{fontFamily:'var(--mono)'}}>{result.lat}, {result.lon}</strong>
+              <span style={{marginLeft:12,fontSize:'0.68rem',opacity:0.7}}>Source: {result.source}</span>
+            </div>
+            <div ref={mapRef} style={{height:340,borderRadius:8}}></div>
+          </div>
+        </div>
+      )}
+      {result?.error && <div className="alert alert-danger">Error: {result.error}</div>}
+    </div>
+  );
+}
+
+/* ──────────────── CASE VIEW ──────────────── */
+function CaseView({ caseId, navigate }) {
+  const [caseInfo, setCaseInfo] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const [tab, setTab] = useState(0);
+  const tabs = ['Records', 'Top Contacts', 'Hourly Pattern', 'Relationship Map', 'Behavioral Analysis', 'Geolocation'];
+
+  useEffect(() => { api.get(`/api/cases/${caseId}`).then(setCaseInfo).catch(()=>{}); }, [caseId, refresh]);
+
+  return (
+    <div>
+      <TopBar crumbs={['Investigations', caseInfo ? caseInfo.case_number : '…', caseInfo ? caseInfo.title : '']} />
+      <div style={{padding:'32px'}}>
+        <div style={{display:'flex',alignItems:'center',gap:16,marginBottom:24}}>
+          <button className="btn btn-ghost" onClick={() => navigate('#/')}>← All Investigations</button>
+          {caseInfo && (
+            <div style={{display:'flex',alignItems:'center',gap:12}}>
+              <span style={{fontFamily:'var(--mono)',fontSize:'0.7rem',color:'var(--accent)',fontWeight:600,letterSpacing:'0.1em'}}>{caseInfo.case_number}</span>
+              <span style={{fontWeight:700,fontSize:'1rem'}}>{caseInfo.title}</span>
+              <span style={{fontFamily:'var(--mono)',fontSize:'0.68rem',color:'var(--muted)',background:'var(--bg)',padding:'3px 10px',borderRadius:4,border:'1px solid var(--border)'}}>SUB: {caseInfo.subscriber_number}</span>
+              {caseInfo.record_count !== undefined && (
+                <span style={{fontFamily:'var(--mono)',fontSize:'0.68rem',color:'var(--muted)'}}>{caseInfo.record_count.toLocaleString()} records</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <UploadPanel caseId={caseId} onDone={() => setRefresh(r=>r+1)} />
+
+        <div className="tab-bar">
+          {tabs.map((t,i) => (
+            <button key={i} className={`tab-btn ${tab===i?'active':''}`} onClick={()=>setTab(i)}>{t}</button>
+          ))}
+        </div>
+
+        <div key={refresh}>
+          {tab===0 && <RecordsTab caseId={caseId}/>}
+          {tab===1 && <FrequencyTab caseId={caseId}/>}
+          {tab===2 && <HourlyTab caseId={caseId}/>}
+          {tab===3 && <RelationshipTab caseId={caseId} key={refresh}/>}
+          {tab===4 && <BehaviorTab caseId={caseId}/>}
+          {tab===5 && <GeolocationTab/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────── APP ROOT ──────────────── */
+function App() {
+  const { hash, navigate } = useRoute();
+  const match = hash.match(/^#\/case\/(\d+)/);
+  return (
+    <div style={{display:'flex',minHeight:'100vh'}}>
+      <Sidebar activeHash={hash} navigate={navigate}/>
+      <div className="main">
+        {match
+          ? <CaseView caseId={parseInt(match[1])} navigate={navigate}/>
+          : <HomePage navigate={navigate}/>
+        }
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
